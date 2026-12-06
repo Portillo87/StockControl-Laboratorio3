@@ -1,60 +1,105 @@
 # StockControl — Laboratorio 3
 
-Aplicación de inventario desarrollada con **React, Vite, Node.js, Express, MongoDB y Electron**, tomando como referencia la progresión de las guías GPB. Permite registro e inicio de sesión, creación/edición/eliminación de productos, búsqueda, control de existencias y acceso desde web y escritorio. El backend valida entradas y asigna cada producto al usuario autenticado.
+## Descripción
 
-## Requisitos
-- Node.js 20.19+ o Node 22.12+; npm.
-- Para producción: cuenta y conexión MongoDB Atlas, servidor público HTTPS, secreto JWT seguro.
+StockControl es una aplicación que desarrollé para llevar un mejor control de los productos de un inventario. Permite registrar productos, consultar sus existencias y actualizar su información de forma sencilla.
 
-## Ejecución local (Windows PowerShell)
+El proyecto fue desarrollado para la asignatura de Desarrollo de Aplicaciones Multiplataforma, tomando como referencia las guías trabajadas en clase.
+
+La aplicación cuenta con una versión web y otra de escritorio utilizando Electron.
+
+## Tecnologías utilizadas
+
+- React y Vite: interfaz de la aplicación.
+- Node.js y Express: funcionamiento del servidor.
+- MongoDB Atlas: almacenamiento de usuarios y productos.
+- Electron: aplicación de escritorio.
+- GitHub: almacenamiento del código fuente.
+- Render: publicación de la aplicación web.
+
+## Funcionalidades
+
+**Inventario**
+- Registrar productos.
+- Editar y eliminar productos.
+- Buscar productos por nombre o código.
+- Consultar precios y existencias.
+- Identificar productos con stock bajo.
+
+**Administración de usuarios**
+- Registrar usuarios e iniciar sesión.
+- Crear y editar cuentas de usuario.
+- Asignar roles de Administrador y Operador.
+- Activar y desactivar usuarios.
+- Cambiar contraseñas y actualizar datos personales.
+
+## Cómo ejecutar el proyecto
+
+Primero, descargar o clonar el repositorio desde GitHub.
+
+Abrir la carpeta del proyecto en Visual Studio Code e instalar las dependencias:
 
 ```powershell
 npm install
-Copy-Item .env.example .env
-# Editar .env y cambiar JWT_SECRET
+```
+
+Crear el archivo `.env` a partir de `.env.example` y configurar las variables necesarias para la conexión con MongoDB Atlas y la seguridad de las sesiones.
+
+Para iniciar la aplicación:
+
+```powershell
 npm run dev
 ```
 
-Abrir http://localhost:5173. El servidor API corre en 3000. Sin MONGODB_URI se guardan datos en `.local-data.json` **solo para desarrollo**. Este archivo queda fuera del repositorio. Para usar Atlas, establecer MONGODB_URI en `.env`.
+Abrir en el navegador:
 
-## Escritorio con Electron
+http://localhost:5173
 
-Con `npm run dev` activo, abrir otra terminal:
+## Aplicación de escritorio
+
+Para ejecutar Electron en modo de desarrollo, primero debe estar funcionando `npm run dev`.
+
+Después, abrir otra terminal y ejecutar:
 
 ```powershell
 npm run desktop:dev
 ```
 
-Para usar la compilación web local sin Vite: ejecutar `npm run build`, luego `npm start` y `npm run desktop`. Esto mantiene un servidor API local accesible. Para generar el instalador de Windows: `npm run package:win` (tras `npm install`). El instalador necesita un servidor web/API activo; la aplicación de escritorio **no incluye** la base de datos ni el backend.
-
-**Instalador distribuible:** primero publica y prueba la web. Después, en PowerShell, configura la URL real y genera el instalador:
+También se puede abrir la versión publicada en Render desde Electron utilizando:
 
 ```powershell
-$env:PUBLIC_APP_URL="https://TU-SITIO-REAL.onrender.com"
-npm run package:win
+$env:ELECTRON_START_URL="https://stockcontrol-laboratorio3.onrender.com/"
+npx electron .
 ```
 
-En macOS, ejecutar `npm run package:mac` **en un equipo macOS**, definiendo igualmente `PUBLIC_APP_URL`. Los comandos actualizan el archivo público `electron/config.json` con la dirección de la web (no es una credencial). Se debe confirmar que la URL esté publicada y operativa. La versión de escritorio muestra el sitio seguro en una ventana Electron y necesita conexión a Internet para consumir la API y los datos de Atlas. No es una app offline. Para desarrollo local se mantiene `npm run desktop:dev`.
+De esta manera, la aplicación de escritorio utiliza la misma información almacenada en MongoDB Atlas.
 
-**Atención:** el proyecto no incluye instaladores precompilados ni un sitio publicado; estos se generan y despliegan usando tus credenciales y entorno.
-## Publicar la web
+## Enlaces del proyecto
 
-Recomendado: desplegar **un único servicio Node web** en Render (o similar) desde GitHub.
-- Build command: `npm install && npm run build`
-- Start command: `npm start`
-- Variables de entorno: `NODE_ENV=production`, `JWT_SECRET` aleatorio y seguro (32+ caracteres), `MONGODB_URI` de MongoDB Atlas, `MONGODB_DB=stockcontrol`, `APP_URL=https://TU-SITIO`.
-- Servir el sitio web y la API desde el **mismo dominio**. La base de datos Atlas debe permitir la conexión desde el hosting, con usuario de permisos mínimos.
-- Nunca subir `.env`, `.local-data.json`, credenciales ni tokens a GitHub.
-- Comprobar registro/login, creación/edición, recarga del sitio y nuevo acceso antes de entregar.
+Repositorio GitHub:
 
-## Evidencias y entrega
+https://github.com/Portillo87/StockControl-Laboratorio3
 
-1. Subir proyecto a GitHub y verificar que README se puede leer.
-2. Publicar la web y probar en ventana privada.
-3. Grabar video mostrando: temática, registro, login, crear y editar un producto, recargar y comprobar persistencia; mostrar navegador y aplicación Electron.
-4. Subir video a YouTube como público u oculto.
-5. Generar PDF con nombre, nombre de app y enlaces a GitHub, web y video.
+Aplicación web:
 
-## Nota de seguridad
+https://stockcontrol-laboratorio3.onrender.com/
 
-Las cuentas se protegen con hash bcrypt; JWT expira en 8 h. Para una producción real sería recomendable añadir recuperación de contraseñas, rate limiting, monitorización y otras medidas de seguridad. Este proyecto es un laboratorio académico. El token permanece en almacenamiento local del cliente. Usar cuentas ficticias para el video.
+La versión web utiliza el plan gratuito de Render, por lo que puede tardar un poco en abrir después de un período de inactividad.
+
+## Pruebas realizadas
+
+Se comprobó el funcionamiento del registro e inicio de sesión, la gestión de productos y la conexión con MongoDB Atlas.
+
+También se verificó que la aplicación puede abrirse desde el navegador y desde una ventana de Electron.
+
+## Seguridad
+
+Las contraseñas de los usuarios se almacenan protegidas mediante hash y el sistema utiliza autenticación JWT.
+
+Las credenciales de MongoDB y las claves privadas se configuran mediante variables de entorno y no deben publicarse en GitHub.
+
+---
+
+StockControl — Laboratorio 3
+
+Asignatura: Desarrollo de Aplicaciones Multiplataforma.
