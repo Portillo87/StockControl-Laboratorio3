@@ -339,7 +339,7 @@ app.get("/api/health", (_req, res) => {
 
 app.get("/api/auth/setup-status", async (_req, res, next) => {
   try {
-    res.json({ registrationOpen: (await cantidadUsuarios()) === 0 });
+    res.json({ registrationOpen: true });
   } catch (err) {
     next(err);
   }
@@ -359,14 +359,6 @@ app.post("/api/auth/register", async (req, res, next) => {
 
     const cantidad = await cantidadUsuarios();
 
-    if (cantidad > 0) {
-      return fallo(
-        res,
-        403,
-        "El registro público está cerrado. Solicita una cuenta al administrador.",
-      );
-    }
-
     if (await buscarCorreo(email)) {
       return fallo(res, 409, "Este correo ya está registrado.");
     }
@@ -385,8 +377,7 @@ app.post("/api/auth/register", async (req, res, next) => {
       );
     }
 
-    const primerAdmin =
-      cantidad === 0 && (!production || req.body.setupCode === codigo);
+    const primerAdmin = cantidad === 0;
 
     const usuario = await crearUsuario({
       name,

@@ -69,9 +69,6 @@ export default function App() {
   const [vista, setVista] = useState("inventory");
 
   const [modoAuth, setModoAuth] = useState("login");
-  const [registroDisponible, setRegistroDisponible] = useState(false);
-  const [errorRegistro, setErrorRegistro] = useState("");
-  const [reintentoRegistro, setReintentoRegistro] = useState(0);
   const [authForm, setAuthForm] = useState({
     name: "",
     email: "",
@@ -129,32 +126,6 @@ export default function App() {
     setError("");
     setMensajeAuth(mensaje);
   }
-
-  useEffect(() => {
-    if (token) return undefined;
-
-    let vigente = true;
-
-    api("/auth/setup-status")
-      .then((datos) => {
-        if (vigente) {
-          setRegistroDisponible(datos.registrationOpen === true);
-          setErrorRegistro("");
-        }
-      })
-      .catch(() => {
-        if (vigente) {
-          setRegistroDisponible(false);
-          setErrorRegistro(
-            "No se pudo verificar la configuración inicial del sistema.",
-          );
-        }
-      });
-
-    return () => {
-      vigente = false;
-    };
-  }, [token, reintentoRegistro]);
 
   async function cargarProductos() {
     if (!token) return;
@@ -229,7 +200,6 @@ export default function App() {
 
       guardarSesion(datos.user, datos.token);
       if (modoAuth === "register") {
-        setRegistroDisponible(false);
         setModoAuth("login");
       }
       setAuthForm({
@@ -427,7 +397,7 @@ export default function App() {
 
             <p>
               {modoAuth === "login"
-                ? "Ingresa las credenciales proporcionadas por tu administrador."
+                ? "Ingresa tus credenciales o crea una cuenta nueva."
                 : "Completa tus datos para registrarte."}
             </p>
 
@@ -482,8 +452,7 @@ export default function App() {
 
               {modoAuth === "register" && (
                 <label>
-                  Código de instalación (solo primer administrador en
-                  producción)
+                  Código de instalación (solo para el primer administrador)
                   <input
                     value={authForm.setupCode}
                     onChange={(e) =>
@@ -509,37 +478,21 @@ export default function App() {
               </button>
             </form>
 
-            {(registroDisponible || modoAuth === "register") && (
-              <p className="auth-switch">
-                {modoAuth === "login"
-                  ? "¿Es la primera configuración?"
-                  : "¿Ya tienes una cuenta?"}
+            <p className="auth-switch">
+              {modoAuth === "login"
+                ? "¿No tienes una cuenta?"
+                : "¿Ya tienes una cuenta?"}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModoAuth(modoAuth === "login" ? "register" : "login");
-                    setError("");
-                  }}
-                >
-                  {modoAuth === "login"
-                    ? "Crear administrador"
-                    : "Iniciar sesión"}
-                </button>
-              </p>
-            )}
-
-            {errorRegistro && (
-              <div className="setup-status-error" role="alert">
-                <span>{errorRegistro}</span>
-                <button
-                  type="button"
-                  onClick={() => setReintentoRegistro((valor) => valor + 1)}
-                >
-                  Reintentar
-                </button>
-              </div>
-            )}
+              <button
+                type="button"
+                onClick={() => {
+                  setModoAuth(modoAuth === "login" ? "register" : "login");
+                  setError("");
+                }}
+              >
+                {modoAuth === "login" ? "Registrarse" : "Iniciar sesión"}
+              </button>
+            </p>
           </div>
         </section>
       </main>

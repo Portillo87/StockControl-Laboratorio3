@@ -45,7 +45,8 @@ scripts/    Utilidades para preparar el empaquetado de Electron
 ### Administración de usuarios
 
 - Crear el primer Administrador durante la configuración inicial.
-- Iniciar sesión con cuentas creadas por un Administrador.
+- Registrar nuevas cuentas desde la pantalla de inicio; después del primer Administrador se crean con rol Operador.
+- Iniciar sesión con cuentas registradas o creadas por un Administrador.
 - Crear y editar cuentas de usuario.
 - Asignar roles de Administrador y Operador.
 - Activar y desactivar usuarios.

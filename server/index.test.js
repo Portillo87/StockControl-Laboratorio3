@@ -85,17 +85,18 @@ test("permisos, inventario compartido y eliminación de usuarios", async () => {
     const tokenAdmin = registroAdmin.data.token;
 
     const estadoConfigurado = await solicitar("/auth/setup-status");
-    assert.equal(estadoConfigurado.data.registrationOpen, false);
+    assert.equal(estadoConfigurado.data.registrationOpen, true);
 
-    const registroPublicoCerrado = await solicitar("/auth/register", {
+    const registroPublico = await solicitar("/auth/register", {
       method: "POST",
       body: {
-        name: "Registro no autorizado",
+        name: "Registro público",
         email: "publico@example.com",
         password: "PublicPass123!",
       },
     });
-    assert.equal(registroPublicoCerrado.status, 403);
+    assert.equal(registroPublico.status, 201);
+    assert.equal(registroPublico.data.user.role, "operator");
 
     const crearOperador = await solicitar("/admin/users", {
       method: "POST",
