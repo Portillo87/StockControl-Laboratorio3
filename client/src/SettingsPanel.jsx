@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Users,
   UserRound,
@@ -8,6 +8,8 @@ import {
   Save,
   X,
   ShieldCheck,
+  Trash2,
+  AlertTriangle,
 } from "lucide-react";
 
 const vacio = {
@@ -39,13 +41,68 @@ export default function SettingsPanel({
   const [editando, setEditando] = useState(null);
   const [mostrar, setMostrar] = useState(false);
   const [restablecer, setRestablecer] = useState(null);
+  const [eliminar, setEliminar] = useState(null);
   const [claveNueva, setClaveNueva] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
+  const modalEliminarRef = useRef(null);
+  const cancelarEliminarRef = useRef(null);
+  const disparadorEliminarRef = useRef(null);
+  const guardandoRef = useRef(false);
 
   const admin = user?.role === "admin";
   const verUsuarios = admin && pestana === "users";
+
+  useEffect(() => {
+    guardandoRef.current = guardando;
+  }, [guardando]);
+
+  useEffect(() => {
+    if (!eliminar) return undefined;
+
+    cancelarEliminarRef.current?.focus();
+
+    function manejarTeclado(evento) {
+      if (evento.key === "Escape" && !guardandoRef.current) {
+        evento.preventDefault();
+        cerrarEliminar();
+        return;
+      }
+
+      if (evento.key !== "Tab") return;
+
+      const enfocables = [
+        ...(modalEliminarRef.current?.querySelectorAll(
+          "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+        ) || []),
+      ];
+
+      if (enfocables.length === 0) return;
+
+      const primero = enfocables[0];
+      const ultimo = enfocables[enfocables.length - 1];
+
+      if (evento.shiftKey && document.activeElement === primero) {
+        evento.preventDefault();
+        ultimo.focus();
+      } else if (!evento.shiftKey && document.activeElement === ultimo) {
+        evento.preventDefault();
+        primero.focus();
+      }
+    }
+
+    document.addEventListener("keydown", manejarTeclado);
+    return () => document.removeEventListener("keydown", manejarTeclado);
+  }, [eliminar]);
+
+  function cerrarEliminar() {
+    if (guardandoRef.current) return;
+
+    setEliminar(null);
+    setError("");
+    requestAnimationFrame(() => disparadorEliminarRef.current?.focus());
+  }
 
   function nuevoUsuario() {
     setEditando(null);
@@ -162,6 +219,36 @@ export default function SettingsPanel({
     } catch (err) {
       setError(err.message);
     } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function eliminarUsuario() {
+    if (!eliminar || eliminar.id === user.id) return;
+
+    guardandoRef.current = true;
+    setGuardando(true);
+    setError("");
+    setMensaje("");
+
+    try {
+      await api(
+        `/admin/users/${eliminar.id}`,
+        { method: "DELETE" },
+        token,
+      );
+      disparadorEliminarRef.current = null;
+      setEliminar(null);
+      const recargado = await refreshUsers();
+      setMensaje(
+        recargado
+          ? "Usuario eliminado correctamente."
+          : "Usuario eliminado. No se pudo actualizar la lista; vuelve a intentarlo.",
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      guardandoRef.current = false;
       setGuardando(false);
     }
   }
@@ -298,6 +385,24 @@ export default function SettingsPanel({
                           >
                             {usuario.active ? "Desactivar" : "Activar"}
                           </button>
+
+                          {usuario.role !== "admin" && (
+                            <button
+                              type="button"
+                              className="secondary danger-action"
+                              title={`Eliminar a ${usuario.name}`}
+                              onClick={(evento) => {
+                                disparadorEliminarRef.current =
+                                  evento.currentTarget;
+                                setEliminar(usuario);
+                                setError("");
+                                setMensaje("");
+                              }}
+                            >
+                              <Trash2 size={15} />
+                              Eliminar
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -584,6 +689,73 @@ export default function SettingsPanel({
                 </button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+
+      {eliminar && (
+        <div className="modal-overlay">
+          <section
+            className="modal delete-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-user-title"
+            ref={modalEliminarRef}
+          >
+            <header className="modal-head">
+              <div className="delete-heading">
+                <span className="delete-warning-icon">
+                  <AlertTriangle size={21} />
+                </span>
+                <div>
+                  <h2 id="delete-user-title">Eliminar usuario</h2>
+                  <p>Esta acción es permanente y no se puede deshacer.</p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Cerrar"
+                disabled={guardando}
+                onClick={cerrarEliminar}
+              >
+                <X />
+              </button>
+            </header>
+
+            <div className="delete-user-summary">
+              <strong>{eliminar.name}</strong>
+              <span>{eliminar.email}</span>
+              <p>
+                Se eliminará su acceso al sistema. Los productos del inventario
+                compartido se conservarán.
+              </p>
+            </div>
+
+            {error && <div className="error">{error}</div>}
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="secondary"
+                disabled={guardando}
+                ref={cancelarEliminarRef}
+                onClick={cerrarEliminar}
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="button"
+                className="danger-button"
+                disabled={guardando}
+                onClick={eliminarUsuario}
+              >
+                <Trash2 size={17} />
+                {guardando ? "Eliminando..." : "Eliminar definitivamente"}
+              </button>
+            </div>
           </section>
         </div>
       )}

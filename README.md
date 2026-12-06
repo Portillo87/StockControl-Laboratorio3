@@ -1,12 +1,16 @@
 # StockControl — Laboratorio 3
 
+Aplicación web y de escritorio para administrar un inventario compartido con control de acceso por roles.
+
+**Autor:** Wilfredo Portillo Villalta
+
+**Asignatura:** Desarrollo de Aplicaciones Multiplataforma
+
 ## Descripción
 
-StockControl es una aplicación que desarrollé para llevar un mejor control de los productos de un inventario. Permite registrar productos, consultar sus existencias y actualizar su información de forma sencilla.
+Desarrollé StockControl para registrar productos, consultar existencias y mantener actualizada la información de un inventario desde diferentes cuentas de usuario. Todos los usuarios autorizados trabajan sobre el mismo inventario, mientras que las acciones sensibles se controlan mediante los roles Administrador y Operador.
 
-El proyecto fue desarrollado para la asignatura de Desarrollo de Aplicaciones Multiplataforma, tomando como referencia las guías trabajadas en clase.
-
-La aplicación cuenta con una versión web y otra de escritorio utilizando Electron.
+El proyecto incluye una versión web y una versión de escritorio construida con Electron.
 
 ## Tecnologías utilizadas
 
@@ -17,43 +21,102 @@ La aplicación cuenta con una versión web y otra de escritorio utilizando Elect
 - GitHub: almacenamiento del código fuente.
 - Render: publicación de la aplicación web.
 
+## Estructura del proyecto
+
+```text
+client/     Interfaz desarrollada con React y Vite
+server/     API, autenticación, permisos y persistencia de datos
+electron/   Configuración de la aplicación de escritorio
+scripts/    Utilidades para preparar el empaquetado de Electron
+```
+
 ## Funcionalidades
 
-**Inventario**
+### Inventario
+
+- Inventario compartido entre todos los usuarios autorizados.
 - Registrar productos.
-- Editar y eliminar productos.
+- Editar productos y existencias.
+- Eliminar productos con permisos de Administrador.
 - Buscar productos por nombre o código.
 - Consultar precios y existencias.
 - Identificar productos con stock bajo.
 
-**Administración de usuarios**
-- Registrar usuarios e iniciar sesión.
+### Administración de usuarios
+
+- Crear el primer Administrador durante la configuración inicial.
+- Iniciar sesión con cuentas creadas por un Administrador.
 - Crear y editar cuentas de usuario.
 - Asignar roles de Administrador y Operador.
 - Activar y desactivar usuarios.
+- Eliminar permanentemente cuentas de Operador.
 - Cambiar contraseñas y actualizar datos personales.
+
+### Permisos por rol
+
+| Acción | Administrador | Operador |
+| --- | :---: | :---: |
+| Consultar el inventario | Sí | Sí |
+| Registrar y editar productos | Sí | Sí |
+| Eliminar productos | Sí | No |
+| Administrar usuarios | Sí | No |
+| Actualizar su perfil y contraseña | Sí | Sí |
 
 ## Cómo ejecutar el proyecto
 
-Primero, descargar o clonar el repositorio desde GitHub.
-
-Abrir la carpeta del proyecto en Visual Studio Code e instalar las dependencias:
+1. Descargar o clonar el repositorio.
+2. Abrir la carpeta del proyecto e instalar las dependencias:
 
 ```powershell
 npm install
 ```
 
-Crear el archivo `.env` a partir de `.env.example` y configurar las variables necesarias para la conexión con MongoDB Atlas y la seguridad de las sesiones.
+3. Crear la configuración local a partir de la plantilla incluida:
 
-Para iniciar la aplicación:
+```powershell
+Copy-Item .env.example .env
+```
+
+4. Completar en `.env` las variables necesarias. El archivo real de configuración no debe subirse al repositorio.
+
+5. Iniciar el servidor y la interfaz:
 
 ```powershell
 npm run dev
 ```
 
-Abrir en el navegador:
+6. Abrir `http://localhost:5173` en el navegador.
 
-http://localhost:5173
+Durante el desarrollo, si `MONGODB_URI` está vacía, el servidor utiliza un archivo JSON local ignorado por Git. En producción se requiere MongoDB.
+
+## Variables de entorno
+
+| Variable | Uso |
+| --- | --- |
+| `NODE_ENV` | Entorno de ejecución (`development` o `production`). |
+| `PORT` | Puerto utilizado por el servidor Express. |
+| `JWT_SECRET` | Clave privada para firmar las sesiones. En producción debe tener al menos 32 caracteres. |
+| `MONGODB_URI` | Cadena de conexión a MongoDB Atlas. |
+| `MONGODB_DB` | Nombre de la base de datos. |
+| `ADMIN_SETUP_CODE` | Código para crear el primer Administrador en producción. |
+| `ADMIN_EMAIL` | Correo administrativo utilizado para recuperación de acceso. |
+| `PUBLIC_APP_URL` | Dirección HTTPS incluida al empaquetar Electron. |
+
+## Verificación del proyecto
+
+Ejecutar la prueba integral:
+
+```powershell
+npm test
+```
+
+Comprobar la compilación de producción:
+
+```powershell
+npm run build
+```
+
+La prueba automatizada valida la autenticación, el inventario compartido, la unicidad global de los SKU, los permisos de ambos roles y la eliminación segura de usuarios.
 
 ## Aplicación de escritorio
 
@@ -76,30 +139,15 @@ De esta manera, la aplicación de escritorio utiliza la misma información almac
 
 ## Enlaces del proyecto
 
-Repositorio GitHub:
-
-https://github.com/Portillo87/StockControl-Laboratorio3
-
-Aplicación web:
-
-https://stockcontrol-laboratorio3.onrender.com/
+- [Repositorio en GitHub](https://github.com/Portillo87/StockControl-Laboratorio3)
+- [Aplicación web](https://stockcontrol-laboratorio3.onrender.com/)
 
 La versión web utiliza el plan gratuito de Render, por lo que puede tardar un poco en abrir después de un período de inactividad.
 
-## Pruebas realizadas
-
-Se comprobó el funcionamiento del registro e inicio de sesión, la gestión de productos y la conexión con MongoDB Atlas.
-
-También se verificó que la aplicación puede abrirse desde el navegador y desde una ventana de Electron.
-
 ## Seguridad
 
-Las contraseñas de los usuarios se almacenan protegidas mediante hash y el sistema utiliza autenticación JWT.
-
-Las credenciales de MongoDB y las claves privadas se configuran mediante variables de entorno y no deben publicarse en GitHub.
-
----
-
-StockControl — Laboratorio 3
-
-Asignatura: Desarrollo de Aplicaciones Multiplataforma.
+- Las contraseñas se almacenan con hash mediante bcrypt.
+- Las sesiones utilizan tokens JWT con vencimiento y versión revocable.
+- Los permisos se verifican en el servidor, además de ocultar las acciones no autorizadas en la interfaz.
+- Los correos de usuario y los SKU se mantienen como valores únicos.
+- Las credenciales y claves privadas se leen desde variables de entorno y permanecen fuera de Git.

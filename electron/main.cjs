@@ -1,6 +1,6 @@
 const { app, BrowserWindow, shell } = require("electron");
-const path = require("node:path");
 const { appUrl: packagedUrl } = require("./config.json");
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1250,
@@ -20,8 +20,10 @@ function createWindow() {
   if (
     !/^https:\/\//.test(appUrl) &&
     !/^http:\/\/localhost(?::\d+)?(?:\/|$)/.test(appUrl)
-  )
+  ) {
     throw Error("La aplicación debe utilizar HTTPS fuera de localhost.");
+  }
+
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
     return { action: "deny" };
@@ -31,12 +33,14 @@ function createWindow() {
   });
   win.loadURL(appUrl);
 }
+
 app.whenReady().then(() => {
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });

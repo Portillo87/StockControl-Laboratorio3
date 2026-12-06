@@ -46,7 +46,86 @@ if (process.env.MONGODB_URI) {
   };
 
   await db.users.createIndex({ email: 1 }, { unique: true });
-  await db.products.createIndex({ ownerId: 1, sku: 1 }, { unique: true });
+
+  const expresionSkuNormalizado = {
+    $toUpper: {
+      $trim: {
+        input: {
+          $convert: {
+            input: "$sku",
+            to: "string",
+            onError: "",
+            onNull: "",
+          },
+        },
+      },
+    },
+  };
+
+  const skuDuplicado = await db.products
+    .aggregate([
+      {
+        $project: {
+          skuNormalizado: expresionSkuNormalizado,
+        },
+      },
+      { $group: { _id: "$skuNormalizado", cantidad: { $sum: 1 } } },
+      { $match: { cantidad: { $gt: 1 } } },
+      { $limit: 1 },
+    ])
+    .next();
+
+  if (skuDuplicado) {
+    throw new Error(
+      `No se puede compartir el inventario: el SKU ${skuDuplicado._id} está duplicado. Corrige los duplicados antes de iniciar.`,
+    );
+  }
+
+  await db.products.updateMany({}, [
+    {
+      $set: {
+        sku: expresionSkuNormalizado,
+        createdBy: { $ifNull: ["$createdBy", "$ownerId"] },
+      },
+    },
+    { $unset: "ownerId" },
+  ]);
+
+  let indicesProductos = [];
+
+  try {
+    indicesProductos = await db.products.indexes();
+  } catch (err) {
+    if (err.code !== 26 && err.codeName !== "NamespaceNotFound") throw err;
+  }
+  const indiceSkuGlobal = indicesProductos.find(
+    (indice) =>
+      indice.unique === true &&
+      Object.keys(indice.key).length === 1 &&
+      indice.key.sku === 1,
+  );
+
+  for (const indice of indicesProductos) {
+    const esIndiceAnterior =
+      Object.keys(indice.key).length === 2 &&
+      indice.key.ownerId === 1 &&
+      indice.key.sku === 1;
+    const esSkuNoUnico =
+      Object.keys(indice.key).length === 1 &&
+      indice.key.sku === 1 &&
+      indice.unique !== true;
+
+    if (esIndiceAnterior || esSkuNoUnico) {
+      await db.products.dropIndex(indice.name);
+    }
+  }
+
+  if (!indiceSkuGlobal) {
+    await db.products.createIndex(
+      { sku: 1 },
+      { unique: true, name: "sku_global_unique" },
+    );
+  }
 
   const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
 
@@ -72,11 +151,45 @@ if (process.env.MONGODB_URI) {
   local.users ||= [];
   local.products ||= [];
 
+  const skusLocales = new Set();
+  let datosLocalesModificados = false;
+
+  for (const producto of local.products) {
+    const skuNormalizado = String(producto.sku || "")
+      .trim()
+      .toUpperCase();
+
+    if (skusLocales.has(skuNormalizado)) {
+      throw new Error(
+        `No se puede compartir el inventario: el SKU ${skuNormalizado} está duplicado. Corrige los duplicados antes de iniciar.`,
+      );
+    }
+
+    skusLocales.add(skuNormalizado);
+
+    if (producto.sku !== skuNormalizado) {
+      producto.sku = skuNormalizado;
+      datosLocalesModificados = true;
+    }
+
+    if (!producto.createdBy && producto.ownerId) {
+      producto.createdBy = producto.ownerId;
+      datosLocalesModificados = true;
+    }
+
+    if (Object.hasOwn(producto, "ownerId")) {
+      delete producto.ownerId;
+      datosLocalesModificados = true;
+    }
+  }
+
   if (local.users.length > 0 && !local.users.some((u) => u.role === "admin")) {
     local.users[0].role = "admin";
     local.users[0].active = true;
-    await guardar();
+    datosLocalesModificados = true;
   }
+
+  if (datosLocalesModificados) await guardar();
 
   console.log("Modo desarrollo: almacenamiento JSON local.");
 }
@@ -180,6 +293,10 @@ async function cantidadAdministradores() {
         .length;
 }
 
+async function cantidadUsuarios() {
+  return db ? db.users.countDocuments() : local.users.length;
+}
+
 async function autenticar(req, res, next) {
   const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
 
@@ -205,7 +322,11 @@ async function autenticar(req, res, next) {
 
 function soloAdmin(req, res, next) {
   if (req.user.role !== "admin") {
-    return fallo(res, 403, "No tienes permisos para administrar usuarios.");
+    return fallo(
+      res,
+      403,
+      "Esta acción requiere permisos de administrador.",
+    );
   }
   next();
 }
@@ -215,6 +336,14 @@ app.get("/api/health", (_req, res) => {
 });
 
 // REGISTRO E INICIO DE SESIÓN
+
+app.get("/api/auth/setup-status", async (_req, res, next) => {
+  try {
+    res.json({ registrationOpen: (await cantidadUsuarios()) === 0 });
+  } catch (err) {
+    next(err);
+  }
+});
 
 app.post("/api/auth/register", async (req, res, next) => {
   try {
@@ -228,11 +357,19 @@ app.post("/api/auth/register", async (req, res, next) => {
       return fallo(res, 400, "Revisa los datos del registro.");
     }
 
+    const cantidad = await cantidadUsuarios();
+
+    if (cantidad > 0) {
+      return fallo(
+        res,
+        403,
+        "El registro público está cerrado. Solicita una cuenta al administrador.",
+      );
+    }
+
     if (await buscarCorreo(email)) {
       return fallo(res, 409, "Este correo ya está registrado.");
     }
-
-    const cantidad = db ? await db.users.countDocuments() : local.users.length;
 
     const codigo = process.env.ADMIN_SETUP_CODE || "";
 
@@ -444,6 +581,56 @@ app.put(
   },
 );
 
+app.delete(
+  "/api/admin/users/:id",
+  autenticar,
+  soloAdmin,
+  async (req, res, next) => {
+    try {
+      const usuario = await buscarId(req.params.id);
+
+      if (!usuario) {
+        return fallo(res, 404, "Usuario no encontrado.");
+      }
+
+      if (id(usuario) === req.userId) {
+        return fallo(res, 400, "No puedes eliminar tu propia cuenta.");
+      }
+
+      if (usuario.role === "admin") {
+        return fallo(
+          res,
+          400,
+          "Cambia el rol a Operador antes de eliminar esta cuenta.",
+        );
+      }
+
+      if (db) {
+        const resultado = await db.users.deleteOne({ _id: usuario._id });
+
+        if (resultado.deletedCount === 0) {
+          return fallo(res, 404, "Usuario no encontrado.");
+        }
+      } else {
+        const indice = local.users.findIndex(
+          (item) => item.id === req.params.id,
+        );
+
+        if (indice < 0) {
+          return fallo(res, 404, "Usuario no encontrado.");
+        }
+
+        local.users.splice(indice, 1);
+        await guardar();
+      }
+
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 // MI CUENTA
 
 app.get("/api/users/me", autenticar, (req, res) => {
@@ -502,16 +689,14 @@ app.put("/api/auth/password", autenticar, async (req, res, next) => {
 
 // INVENTARIO
 
-app.get("/api/products", autenticar, async (req, res, next) => {
+app.get("/api/products", autenticar, async (_req, res, next) => {
   try {
     const productos = db
       ? await db.products
-          .find({
-            ownerId: req.userId,
-          })
+          .find({})
           .sort({ createdAt: -1 })
           .toArray()
-      : local.products.filter((p) => p.ownerId === req.userId).reverse();
+      : [...local.products].reverse();
 
     res.json(productos.map(productoPublico));
   } catch (err) {
@@ -566,12 +751,9 @@ app.post("/api/products", autenticar, async (req, res, next) => {
 
     const existe = db
       ? await db.products.findOne({
-          ownerId: req.userId,
           sku: datos.sku,
         })
-      : local.products.find(
-          (p) => p.ownerId === req.userId && p.sku === datos.sku,
-        );
+      : local.products.find((p) => p.sku === datos.sku);
 
     if (existe) {
       return fallo(res, 409, "Ya existe un producto con ese SKU.");
@@ -579,8 +761,9 @@ app.post("/api/products", autenticar, async (req, res, next) => {
 
     const producto = {
       ...datos,
-      ownerId: req.userId,
+      createdBy: req.userId,
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
 
     if (db) {
@@ -607,6 +790,11 @@ app.post("/api/products", autenticar, async (req, res, next) => {
 app.put("/api/products/:id", autenticar, async (req, res, next) => {
   try {
     const datos = validarProducto(req.body);
+    const cambios = {
+      ...datos,
+      updatedAt: new Date().toISOString(),
+      updatedBy: req.userId,
+    };
     let producto;
 
     if (db) {
@@ -617,29 +805,23 @@ app.put("/api/products/:id", autenticar, async (req, res, next) => {
       producto = await db.products.findOneAndUpdate(
         {
           _id: new ObjectId(req.params.id),
-          ownerId: req.userId,
         },
-        { $set: datos },
+        { $set: cambios },
         { returnDocument: "after" },
       );
     } else {
-      producto = local.products.find(
-        (p) => p.id === req.params.id && p.ownerId === req.userId,
-      );
+      producto = local.products.find((p) => p.id === req.params.id);
 
       if (producto) {
         const duplicado = local.products.some(
-          (p) =>
-            p.id !== producto.id &&
-            p.ownerId === req.userId &&
-            p.sku === datos.sku,
+          (p) => p.id !== producto.id && p.sku === datos.sku,
         );
 
         if (duplicado) {
           return fallo(res, 409, "SKU duplicado.");
         }
 
-        Object.assign(producto, datos);
+        Object.assign(producto, cambios);
         await guardar();
       }
     }
@@ -660,42 +842,44 @@ app.put("/api/products/:id", autenticar, async (req, res, next) => {
   }
 });
 
-app.delete("/api/products/:id", autenticar, async (req, res, next) => {
-  try {
-    let eliminado = false;
+app.delete(
+  "/api/products/:id",
+  autenticar,
+  soloAdmin,
+  async (req, res, next) => {
+    try {
+      let eliminado = false;
 
-    if (db) {
-      if (!ObjectId.isValid(req.params.id)) {
+      if (db) {
+        if (!ObjectId.isValid(req.params.id)) {
+          return fallo(res, 404, "Producto no encontrado.");
+        }
+
+        const resultado = await db.products.deleteOne({
+          _id: new ObjectId(req.params.id),
+        });
+
+        eliminado = resultado.deletedCount > 0;
+      } else {
+        const indice = local.products.findIndex((p) => p.id === req.params.id);
+
+        if (indice >= 0) {
+          local.products.splice(indice, 1);
+          await guardar();
+          eliminado = true;
+        }
+      }
+
+      if (!eliminado) {
         return fallo(res, 404, "Producto no encontrado.");
       }
 
-      const resultado = await db.products.deleteOne({
-        _id: new ObjectId(req.params.id),
-        ownerId: req.userId,
-      });
-
-      eliminado = resultado.deletedCount > 0;
-    } else {
-      const indice = local.products.findIndex(
-        (p) => p.id === req.params.id && p.ownerId === req.userId,
-      );
-
-      if (indice >= 0) {
-        local.products.splice(indice, 1);
-        await guardar();
-        eliminado = true;
-      }
+      res.status(204).end();
+    } catch (err) {
+      next(err);
     }
-
-    if (!eliminado) {
-      return fallo(res, 404, "Producto no encontrado.");
-    }
-
-    res.status(204).end();
-  } catch (err) {
-    next(err);
-  }
-});
+  },
+);
 
 // PUBLICACIÓN WEB
 

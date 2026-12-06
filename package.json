@@ -1,6 +1,8 @@
 {
   "name": "stockcontrol-laboratorio3",
   "version": "1.0.0",
+  "description": "Sistema de inventario compartido con autenticación y control de acceso por roles.",
+  "author": "Wilfredo Portillo Villalta",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -8,6 +10,7 @@
     "dev": "concurrently \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "node --watch server/index.js",
     "dev:client": "vite --config client/vite.config.js",
+    "test": "node server/index.test.js",
     "build": "vite build --config client/vite.config.js",
     "start": "node server/index.js",
     "desktop": "electron .",

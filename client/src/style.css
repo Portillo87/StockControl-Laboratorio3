@@ -193,8 +193,23 @@ button:disabled {
   font-size: 14px;
 }
 
+.permission-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  color: #52647e;
+  font-size: 12px;
+}
+
+.permission-note svg {
+  flex: 0 0 auto;
+  color: #2863de;
+}
+
 .primary,
-.secondary {
+.secondary,
+.danger-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -224,6 +239,17 @@ button:disabled {
 
 .secondary:hover {
   background: #f6f8fc;
+}
+
+.danger-button {
+  border-color: #c43d4d;
+  background: #c43d4d;
+  color: #fff;
+}
+
+.danger-button:hover {
+  border-color: #a92f3e;
+  background: #a92f3e;
 }
 
 .stats {
@@ -538,6 +564,16 @@ td small {
   font-size: 12px;
 }
 
+.user-actions .danger-action {
+  border-color: #f0c4c8;
+  color: #b33443;
+}
+
+.user-actions .danger-action:hover {
+  border-color: #e3a7ae;
+  background: #fff0f1;
+}
+
 .account-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -732,6 +768,29 @@ select:disabled {
   font-weight: 800;
 }
 
+.setup-status-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 11px 12px;
+  border: 1px solid #f0c4c8;
+  border-radius: 8px;
+  background: #fff0f1;
+  color: #a52e3a;
+  font-size: 12px;
+}
+
+.setup-status-error button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #8d2632;
+  font-weight: 800;
+  text-decoration: underline;
+}
+
 /* Ventanas modales */
 
 .modal-overlay {
@@ -772,6 +831,52 @@ select:disabled {
 .modal-head p {
   margin: 6px 0 0;
   color: #8190a4;
+}
+
+.delete-modal {
+  width: min(100%, 540px);
+}
+
+.delete-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.delete-warning-icon {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 10px;
+  background: #fff0f1;
+  color: #b33443;
+}
+
+.delete-user-summary {
+  display: grid;
+  gap: 5px;
+  padding: 16px;
+  border: 1px solid #f0c4c8;
+  border-radius: 10px;
+  background: #fffafb;
+}
+
+.delete-user-summary strong {
+  color: #17243a;
+}
+
+.delete-user-summary span {
+  color: #64738b;
+  font-size: 13px;
+}
+
+.delete-user-summary p {
+  margin: 8px 0 0;
+  color: #7a4750;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .form-grid {

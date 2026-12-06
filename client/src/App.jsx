@@ -69,6 +69,9 @@ export default function App() {
   const [vista, setVista] = useState("inventory");
 
   const [modoAuth, setModoAuth] = useState("login");
+  const [registroDisponible, setRegistroDisponible] = useState(false);
+  const [errorRegistro, setErrorRegistro] = useState("");
+  const [reintentoRegistro, setReintentoRegistro] = useState(0);
   const [authForm, setAuthForm] = useState({
     name: "",
     email: "",
@@ -127,6 +130,32 @@ export default function App() {
     setMensajeAuth(mensaje);
   }
 
+  useEffect(() => {
+    if (token) return undefined;
+
+    let vigente = true;
+
+    api("/auth/setup-status")
+      .then((datos) => {
+        if (vigente) {
+          setRegistroDisponible(datos.registrationOpen === true);
+          setErrorRegistro("");
+        }
+      })
+      .catch(() => {
+        if (vigente) {
+          setRegistroDisponible(false);
+          setErrorRegistro(
+            "No se pudo verificar la configuración inicial del sistema.",
+          );
+        }
+      });
+
+    return () => {
+      vigente = false;
+    };
+  }, [token, reintentoRegistro]);
+
   async function cargarProductos() {
     if (!token) return;
 
@@ -158,14 +187,16 @@ export default function App() {
   }
 
   async function cargarUsuarios() {
-    if (!token || user?.role !== "admin") return;
+    if (!token || user?.role !== "admin") return false;
 
     try {
       setErrorUsuarios("");
       const datos = await api("/admin/users", {}, token);
       setUsuarios(datos);
+      return true;
     } catch (err) {
       setErrorUsuarios(err.message);
+      return false;
     }
   }
 
@@ -197,6 +228,10 @@ export default function App() {
       });
 
       guardarSesion(datos.user, datos.token);
+      if (modoAuth === "register") {
+        setRegistroDisponible(false);
+        setModoAuth("login");
+      }
       setAuthForm({
         name: "",
         email: "",
@@ -333,6 +368,7 @@ export default function App() {
   ).length;
 
   const unidades = productos.reduce((total, p) => total + Number(p.stock), 0);
+  const admin = user?.role === "admin";
 
   const dinero = (valor) =>
     new Intl.NumberFormat("es-SV", {
@@ -367,7 +403,7 @@ export default function App() {
 
             <div className="feature">
               <ShieldCheck size={21} />
-              Información protegida por usuario
+              Inventario compartido y protegido por roles
             </div>
 
             <div className="feature">
@@ -391,7 +427,7 @@ export default function App() {
 
             <p>
               {modoAuth === "login"
-                ? "Ingresa tus credenciales."
+                ? "Ingresa las credenciales proporcionadas por tu administrador."
                 : "Completa tus datos para registrarte."}
             </p>
 
@@ -473,21 +509,37 @@ export default function App() {
               </button>
             </form>
 
-            <p className="auth-switch">
-              {modoAuth === "login"
-                ? "¿No tienes una cuenta?"
-                : "¿Ya tienes una cuenta?"}
+            {(registroDisponible || modoAuth === "register") && (
+              <p className="auth-switch">
+                {modoAuth === "login"
+                  ? "¿Es la primera configuración?"
+                  : "¿Ya tienes una cuenta?"}
 
-              <button
-                type="button"
-                onClick={() => {
-                  setModoAuth(modoAuth === "login" ? "register" : "login");
-                  setError("");
-                }}
-              >
-                {modoAuth === "login" ? "Regístrate" : "Iniciar sesión"}
-              </button>
-            </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModoAuth(modoAuth === "login" ? "register" : "login");
+                    setError("");
+                  }}
+                >
+                  {modoAuth === "login"
+                    ? "Crear administrador"
+                    : "Iniciar sesión"}
+                </button>
+              </p>
+            )}
+
+            {errorRegistro && (
+              <div className="setup-status-error" role="alert">
+                <span>{errorRegistro}</span>
+                <button
+                  type="button"
+                  onClick={() => setReintentoRegistro((valor) => valor + 1)}
+                >
+                  Reintentar
+                </button>
+              </div>
+            )}
           </div>
         </section>
       </main>
@@ -576,9 +628,16 @@ export default function App() {
 
                   <h1>Gestión de productos</h1>
                   <p>
-                    Consulta, registra y actualiza la información de tu
-                    inventario.
+                    Consulta, registra y actualiza el inventario compartido del
+                    sistema.
                   </p>
+                  {!admin && (
+                    <div className="permission-note">
+                      <ShieldCheck size={15} />
+                      Como Operador puedes registrar y actualizar productos;
+                      solo un Administrador puede eliminarlos.
+                    </div>
+                  )}
                 </div>
 
                 <button className="primary" onClick={nuevoProducto}>
@@ -617,7 +676,7 @@ export default function App() {
                 <div className="table-head">
                   <div>
                     <h2>Listado de productos</h2>
-                    <p>Información actualizada de tu inventario</p>
+                    <p>Información visible para todos los usuarios autorizados</p>
                   </div>
 
                   <div className="search">
@@ -677,13 +736,15 @@ export default function App() {
                                 <Pencil size={17} />
                               </button>
 
-                              <button
-                                className="danger-icon"
-                                title="Eliminar"
-                                onClick={() => eliminarProducto(p)}
-                              >
-                                <Trash2 size={17} />
-                              </button>
+                              {admin && (
+                                <button
+                                  className="danger-icon"
+                                  title="Eliminar"
+                                  onClick={() => eliminarProducto(p)}
+                                >
+                                  <Trash2 size={17} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
